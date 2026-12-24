@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Downloaded and generated data. Never commit these: MPCORB.DAT alone is ~315 MB.
+data/raw/*
+data/processed/*
+data/metadata/*
+
+# Static site build output and release snapshots
+site/
+build/
+
+# Node
+node_modules/
+
+# Legacy Reflex app artifacts
+.states/
+.web/
+.reflex/
+*.db
+assets/exports/*
+!assets/exports/.gitkeep
