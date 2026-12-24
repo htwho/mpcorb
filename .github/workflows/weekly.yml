@@ -1,0 +1,91 @@
+name: Weekly build
+
+on:
+  schedule:
+    - cron: "23 15 * * 0" # Sundays 15:23 UTC (23:23 in Taiwan); off the hour, when schedules run late
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if the MPC file has not changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # commit history/ and create the data release
+  pages: write
+  id-token: write
+
+concurrency:
+  group: weekly-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Check whether the MPC has published a new file
+        id: check
+        run: python -m pipeline check
+
+      # Downloads, parses and validates. A failed check exits non-zero, so nothing below runs
+      # and the previous week's site stays online.
+      - name: Build the site
+        id: build
+        if: steps.check.outputs.changed == 'true' || inputs.force
+        run: python -m pipeline build --record-history --snapshot-dir build/snapshot
+
+      - name: Configure Pages
+        if: steps.build.outcome == 'success'
+        uses: actions/configure-pages@v6
+
+      - name: Upload the site
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        if: steps.build.outcome == 'success'
+        uses: actions/deploy-pages@v5
+
+      # Also keeps the repository active, so GitHub does not disable this schedule after 60 days.
+      - name: Commit this week's counts
+        if: steps.build.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Record weekly build ${{ steps.build.outputs.date }}"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Archive the snapshot as a release
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATE: ${{ steps.build.outputs.date }}
+        run: |
+          tag="data-$DATE"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" build/snapshot/*.parquet --clobber
+          else
+            gh release create "$tag" build/snapshot/*.parquet \
+              --title "MPCORB snapshot $DATE" \
+              --notes "All records of the MPCORB.DAT file used by the $DATE weekly build, as Parquet. Data: Minor Planet Center (https://www.minorplanetcenter.net/iau/MPCORB.html)."
+          fi

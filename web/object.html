@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Object · MPCORB Explorer</title>
+  <meta name="description" content="Orbital elements, orbit quality and MPC flags of one minor planet, from the MPCORB catalogue.">
+  <link rel="icon" href="data:,">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("atlas-theme") || "light"; } catch { document.documentElement.dataset.theme = "light"; }</script>
+  <link rel="stylesheet" href="css/site.css">
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.3.min.js" defer></script>
+  <script type="module" src="js/object.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="./">MPCORB <span>Explorer</span></a>
+    <nav class="page-tabs" aria-label="Pages">
+      <a href="./">Overview</a>
+      <a href="about.html">About the data</a>
+    </nav>
+    <div class="header-actions">
+      <form class="search" id="search-form" role="search">
+        <label class="visually-hidden" for="search-input">Find an object by number, name or designation</label>
+        <input id="search-input" type="search" list="search-suggestions" placeholder="Number, name or designation" autocomplete="off" spellcheck="false">
+        <datalist id="search-suggestions"></datalist>
+        <p class="search-message" id="search-message" role="status" aria-live="polite"></p>
+      </form>
+      <button class="theme-toggle" id="theme-toggle" type="button">Dark</button>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <p class="loading" id="status" role="status">Looking up the object…</p>
+
+    <div id="object" hidden>
+      <section class="hero">
+        <h1 id="title"></h1>
+        <p class="version" id="subtitle"></p>
+        <ul class="badges" id="badges"></ul>
+      </section>
+
+      <section class="grid-2">
+        <article class="card" aria-labelledby="elements-title">
+          <h2 id="elements-title">Orbital elements</h2>
+          <p class="card-sub" id="elements-sub">Heliocentric, osculating, J2000 ecliptic</p>
+          <dl class="kv" id="elements"></dl>
+          <h3>Derived</h3>
+          <dl class="kv" id="derived"></dl>
+          <p class="note">Perihelion dates are two-body estimates from the mean anomaly and mean motion at the epoch.</p>
+        </article>
+
+        <article class="card" aria-labelledby="diagram-title">
+          <h2 id="diagram-title">Orbit seen from above the ecliptic</h2>
+          <p class="card-sub" id="diagram-sub"></p>
+          <div id="orbit-chart" class="chart chart-orbit" role="img" aria-label="Diagram of the object's orbit with the planets' orbits, projected on the ecliptic plane"></div>
+          <p class="note">Planet orbits and positions use approximate mean elements (Standish, JPL), for illustration.</p>
+        </article>
+      </section>
+
+      <section class="grid-2">
+        <article class="card" aria-labelledby="quality-title">
+          <h2 id="quality-title">Brightness and orbit quality</h2>
+          <dl class="kv" id="quality"></dl>
+        </article>
+        <article class="card" aria-labelledby="flags-title">
+          <h2 id="flags-title">MPC flags</h2>
+          <dl class="kv" id="flags"></dl>
+          <h3>Elsewhere</h3>
+          <ul id="links"></ul>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Orbit data: <a href="https://www.minorplanetcenter.net/iau/MPCORB.html">Minor Planet Center, MPCORB</a>, rebuilt weekly. See <a href="about.html">About the data</a> for sources and methods.</p>
+    <p>Related: <a href="https://htwho.github.io/asteroid-family-3d/">Asteroid Family Explorer</a> · <a href="https://github.com/htwho/mpcorb">Source on GitHub</a></p>
+  </footer>
+</body>
+</html>

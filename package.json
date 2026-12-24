@@ -1,0 +1,14 @@
+{
+  "name": "mpcorb",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static MPCORB explorer, rebuilt weekly from the Minor Planet Center catalogue",
+  "scripts": {
+    "test": "node --test tests/js/*.test.mjs",
+    "start": "python3 -m http.server -d site 8000"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

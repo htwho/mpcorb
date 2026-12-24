@@ -1,0 +1,59 @@
+MINOR PLANET CENTER ORBIT DATABASE (MPCORB)
+
+This file contains published orbital elements for all numbered and unnumbered
+multi-opposition minor planets for which it is possible to make reasonable
+predictions.  It also includes published elements for recent one-opposition
+minor planets and is intended to be complete through the last issued Daily
+Orbit Update MPEC.  As such it is intended to be of interest primarily
+to astrometric observers.
+
+   Software programs may include this datafile amongst their datasets, as
+   long as this header is included (it is acceptable if it is contained
+   in a file separate from the actual data) and that proper attribution
+   to the Minor Planet Center is given.  Credit to the individual orbit
+   computers is implicit by the inclusion of a reference and the name of
+   the orbit computer on each orbit record.  Information on how to obtain
+   updated copies of the datafile must also be included.
+
+   The work of the individual astrometric observers, without whom none of
+   the work of the Minor Planet Center would be possible, is gratefully
+   acknowledged.  Credit to the individual observers is implicit by the
+   inclusion of the reference to the publication of their observations in
+   all data sets distributed by the Minor Planet Center.
+
+New versions of this file, updated on a daily basis, will be available at:
+
+          https://www.minorplanetcenter.org/iau/MPCORB/MPCORB.DAT
+
+The elements contained within MPCORB are divided into three sections,
+separated by blank lines.  The first section contains the numbered objects,
+the second section contains the unnumbered objects with perturbed orbit
+solutions and the third contains the recent 1-opposition objects with
+unperturbed orbit solutions.  Each object's elements are stored on a single
+line, the format of which is described at:
+
+          http://www.minorplanetcenter.org/iau/info/MPOrbitFormat.html
+
+If you find a problem with any data herein, please contact mpc@cfa.harvard.edu.
+
+A brief header is given below:
+
+Des'n     H     G   Epoch     M        Peri.      Node       Incl.       e            n           a        Reference #Obs #Opp    Arc    rms  Perts   Computer
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+00001    3.34  0.15 K2669 274.41935   73.29420   80.24863   10.58803  0.0796923  0.21430445   2.7655526  0 MPO980521  7297 126 1801-2026 0.83 M-v 30k Veres      4000      (1) Ceres              20260103
+00002    4.12  0.15 K2669 254.24963  310.96993  172.88661   34.93279  0.2307001  0.21383960   2.7695590  0 E2026-O67  9066 124 1804-2026 0.77 M-c 28k MPCORBFIT  4000      (2) Pallas             20260718
+00433   10.40  0.15 K2669  62.51145  178.91814  304.26797   10.82855  0.2228780  0.55970463   1.4582437  0 E2026-O76 18004  59 1893-2026 0.61 M-v 3Ek MPCORBFIT  1804    (433) Eros               20260725
+20958   14.52  0.15 K2669 143.04101  187.71205   97.43932    8.16038  0.2950748  0.27721851   2.3294563  0 MPO980827  3495  23 1900-2026 0.74 M-v 3Ek MPCORBFIT  0005  (20958) A900 MA            20260317
+99942   19.00  0.15 K2669 175.33040  126.67957  203.89365    3.34100  0.1911492  1.11263810   0.9223592  0 E2024-JQ5  9399  13 2004-2021 0.35 M-v 3Ek MPCLINUX   8802  (99942) Apophis            20210520
+A0000   16.91  0.15 K2669 203.99216  199.51995  186.51394   21.18897  0.0873527  0.37492681   1.9047517  0 E2026-N77  1167  15 1982-2026 0.86 M-v 3Ek MPCORBFIT  0006 (100000) Astronautica       20260710
+A1955   20.68  0.15 K2669  72.45157   66.41056    1.96658    6.03295  0.2036822  0.82494496   1.1259508  0 MPO915124   590   7 1999-2025 0.68 M-v 3Ek MPCLINUX   8803 (101955) Bennu              20250428
+m6958   11.06  0.15 K2669 310.90751  188.93721  159.04293    2.45047  0.0356803  0.00337088  44.0528652  4 E2024-C06   112   5 2014-2018 0.06 M-v 3Ek MPCLINUX   000A (486958) Arrokoth           20180804
+~19mA   18.53  0.15 K2669 307.25072    2.65862  269.30900    1.95008  0.1744640  0.28165426   2.3049340  0 MPO976041    75  10 2006-2026 0.46 M-v 3Ek MPCLINUX   0000 (895910) 2026 DM18          20260321
+
+J60S01B 17.91  0.15 K2669 334.49864  224.49081  196.26908    9.57945  0.4976887  0.19169927   2.9788987  1 MPO732386    56   4 1960-2022 0.45 M-v 3Ek MPCLINUX   0005          1960 SB1           20220322
+K13RJ4Y 17.94  0.15 K2669 138.73224  295.74426   93.49866    2.81929  0.2072167  0.19014270   2.9951342  0 MPO987404    46   9 2003-2026 0.98 M-v 3Ek MPCORBFIT  0000          2013 RY194         20260322
+_EW0000 19.56  0.15 K2669  58.92342  278.74307  134.01583   11.61974  0.1090319  0.18726382   3.0257529  8 MPO961138    22   1    7 days 0.10 M-v 3Ek MPCLINUX   2000          2014 WA620         20141125
+PLS4847 18.18  0.15 K2669 153.34419  338.12251   14.90897    5.72954  0.2504043  0.26119597   2.4237719  0 MPO956337    72   8 1960-2024 0.31 M-v 3Ek Bell       0000          4847 P-L           20241006
+
+J42R00H 13.8   0.15 J4299   4.75163  134.01758  204.90148    4.39399  0.1412450  0.28463408   2.2888190    MPC  7586     3   1   10 days              Oterma     2000          1942 RH            19420915

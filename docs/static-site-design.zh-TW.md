@@ -1,6 +1,6 @@
 # MPCORB 公開靜態網站設計規劃：展示內容與每週更新
 
-日期：2026-12-25　狀態：規劃中，尚未實作
+日期：2026-12-25　狀態：第 1 階段已實作，尚未部署（見第 10 節）
 
 已決定：公開靜態網站（GitHub Pages，放在 `htwho.github.io` 底下）、每週更新、可以接 MPCORB 以外的資料。
 
@@ -156,3 +156,38 @@ Reflex 版改成只在本機使用，或者移除。兩套前端並存，維護�
 - MPC 的軌道分類是用密切根數切分，不保證 100% 正確；網頁要註明
 - Proper25 的固有根數星表是 2024 年版，之後才發現的天體沒有固有根數和家族
 - MPC、JPL、SwRI、AstDyS 都是別人的伺服器；每週一次、條件下載，流量很小
+
+## 10. 第 1 階段實作紀錄（2026-12-25）
+
+已決定：repo `htwho/mpcorb`、英文介面、移除 Reflex 版（保留在第一個 commit `7ccf727`）。
+
+### 10.1 做了什麼
+
+| 項目 | 位置 |
+| --- | --- |
+| 解析修正：壓縮編號、flag 位元、真正的名字、Arc 欄，另外補上舊式編號（`A900 MA`）、延伸格式（`_EW0000` = 2014 WA620）、巡天編號（`4847 P-L`） | `pipeline/parse.py`、`pipeline/designations.py`、`pipeline/flags.py` |
+| 條件下載（ETag／Last-Modified、304 時沿用舊檔）、`.part` 原子替換、驗證門檻 | `pipeline/fetch.py`、`pipeline/validate.py` |
+| 靜態資料產品、每週指標 `history/`、Parquet 快照 | `pipeline/build.py`、`pipeline/history.py`、`pipeline/cli.py` |
+| 前端：`index.html` 總覽、`object.html` 單一天體、`about.html` 資料來源、每頁的搜尋框；沿用姊妹站的配色與主題設定（`atlas-theme`），深色模式另外選色 | `web/` |
+| 每週排程與 push／PR 檢查 | `.github/workflows/weekly.yml`、`check.yml` |
+| 測試：pytest 48 項、Node 11 項，夾具是 14 筆真實紀錄 | `tests/` |
+
+### 10.2 用 2026-12-24 的 MPC 檔實測
+
+| 項目 | 數值 |
+| --- | --- |
+| 總筆數 | 1,603,986（編號 895,910、未編號多衝日 706,295、單衝日 1,781） |
+| 命名天體 | 26,519 |
+| NEO／PHA | 43,562／2,543 |
+| 下載＋建置 | 下載 63 秒；解析 8 秒；寫出網站 18 秒；記憶體峰值約 1.8 GB |
+| 網站大小 | 103 MB，其中物件分片 97 MB（1,779 個檔案） |
+| 304 路徑 | 第二次建置收到 Not Modified，不重新下載 |
+| 查詢 | 編號、名稱（不分大小寫）、壓縮編號、壓縮暫定編號、已編號天體的暫定編號、巡天編號、延伸格式都查得到；查不到時顯示說明 |
+
+和第 2、3 節的差別：那兩節用的是 7 月的檔案。MPC 在 7 月到 12 月之間沒有新編號（編號天體仍是 895,910，已直接數過原始檔確認），未編號天體增加約 6 萬。
+
+### 10.3 上線前要手動做的事
+
+1. 在 GitHub 建立 `htwho/mpcorb`，推上 `main`
+2. Settings → Pages → Source 改成「GitHub Actions」
+3. Actions → Weekly build → Run workflow 手動跑第一次

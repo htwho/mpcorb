@@ -1,85 +1,99 @@
-# MPC Asteroid Explorer
+# MPCORB Explorer
 
-MPC Asteroid Explorer is a Python/Reflex research application for downloading, parsing,
-searching, filtering, and visualizing the Minor Planet Center's MPCORB orbit catalogue.
-It preserves the packed designation and original four-character flag, recognizes
-`0008` as Hilda and `0009` as Jupiter Trojan, and marks questionable orbital solutions
-without silently discarding them.
+A static website for the Minor Planet Center's [MPCORB](https://www.minorplanetcenter.net/iau/MPCORB.html)
+orbit catalogue, rebuilt every week by GitHub Actions and served by GitHub Pages at
+<https://htwho.github.io/mpcorb/>.
 
-## Features
+- **Overview**: counts by section, orbit type and MPC flag, orbit quality (U), and weekly trends.
+- **Object pages** (`object.html?id=433`, `?id=2013RY194`, `?id=Eros`): elements, derived
+  quantities (q, Q, P, T_J, perihelion dates), orbit quality, decoded flags, an orbit diagram with
+  the planets, and links to the MPC, JPL and AstDyS-2.
+- **About the data**: source, the MPC header (reproduced as the MPC asks), build checks and file checksums.
 
-- Streaming HTTP download into `.part` files, gzip validation, and atomic replacement.
-- Tolerant fixed-width parser for numbered and unnumbered records.
-- Parquet cache with metadata and backend-only DataFrame storage.
-- Dashboard metrics, server-side filtering/pagination, object details, CSV export.
-- Plotly scatter/density views with deterministic sampling capped at 20,000 points.
-- Background download, parsing, and cache-building events with an update lock.
+Sister site: [Asteroid Family Explorer](https://htwho.github.io/asteroid-family-3d/).
+Design plan (Traditional Chinese): [docs/static-site-design.zh-TW.md](docs/static-site-design.zh-TW.md).
 
-## Installation
+## Build locally
 
-Python 3.11–3.13 is recommended. Create an environment on macOS/Linux:
+Python 3.12 or newer:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+
+python -m pipeline build          # download MPCORB.DAT.gz if it changed, then build site/
+python3 -m http.server -d site 8000
 ```
 
-Windows PowerShell:
+Open <http://localhost:8000/>. `python update_MPCORB.py` does the same as `python -m pipeline build`.
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+Useful options:
+
+| Command | What it does |
+| --- | --- |
+| `python -m pipeline build --from-local data/raw/MPCORB.DAT` | Build from a file already on disk, no download |
+| `python -m pipeline build --force-download` | Download even if the MPC reports the file unchanged |
+| `python -m pipeline build --record-history` | Also write `history/<date>.json` (the weekly workflow does this) |
+| `python -m pipeline check` | Report whether the MPC file differs from the last recorded build |
+
+A build parses 1.6 million records in about 8 seconds and writes the site in about 20 more; it needs
+about 2 GB of memory. Downloads go to `data/raw/` and are never committed.
+
+## How the weekly update works
+
+[`.github/workflows/weekly.yml`](.github/workflows/weekly.yml) runs every Sunday at 15:23 UTC:
+
+1. `pipeline check` compares the MPC file's ETag and Last-Modified with the last entry in `history/`,
+   and stops if nothing changed.
+2. `pipeline build` downloads the file into `.part` files, checks the gzip archive, parses all
+   records and runs the validation gates (see `pipeline/validate.py`). If any gate fails the job
+   stops, and GitHub Pages keeps serving the previous week's site.
+3. The site is deployed to GitHub Pages.
+4. The week's counts are committed to `history/`. The commit also keeps the repository active, so
+   GitHub does not disable the schedule after 60 days without activity.
+5. All records are archived as a Parquet file in a `data-YYYY-MM-DD` GitHub Release.
+
+### First-time setup on GitHub
+
+1. Create the repository `htwho/mpcorb` and push `main`.
+2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Run **Actions → Weekly build → Run workflow** once, instead of waiting for Sunday.
+
+## Data layout
+
+```
+pipeline/    download, parse, validate and build (Python)
+web/         static pages, CSS and JavaScript copied into the site (no build step; Plotly.js from a CDN)
+tests/       pytest suite and Node tests (tests/js), with a 14-record MPCORB fixture
+history/     one JSON file of counts per weekly build (committed by the workflow)
+site/        build output, not committed
+  data/summary.json, history.json, manifest.json, mpcorb-header.txt
+  data/objects/n/NNNN.tsv.gz       numbered objects, 1,000 numbers per file
+  data/objects/u/NNNN.tsv.gz       unnumbered objects sorted by designation, with index.json
+  data/search/names.json           names → numbers
+  data/search/provisional/…        provisional designations of numbered objects → numbers
 ```
 
-Initialize frontend dependencies if this is the first run, then start the app:
-
-```bash
-reflex init
-reflex run
-```
-
-Open `http://localhost:3000`. On the Data Management page, use **Reparse Local
-File** when `data/raw/MPCORB.DAT` exists, or **Download Latest Data** to retrieve
-the current catalogue.
-
-## Data layout and update safety
-
-Raw data is stored under `data/raw`, the active cache under `data/processed`, and
-metadata/logs under `data/metadata`. The source is:
-`https://www.minorplanetcenter.net/iau/MPCORB/MPCORB.DAT.gz`.
-
-Downloads and decompression first write sibling `.part` files. A new Parquet file
-also replaces the previous cache only after successful parsing and writing, so an
-interrupted update leaves the earlier dataset available. Only one update job runs
-at a time. The legacy `update_MPCORB.py` is retained for reference and is not used.
+Object files keep the MPC's published text for every field, so no precision is lost. They are
+gzip-compressed and decompressed in the browser with `DecompressionStream`.
 
 ## Tests
 
 ```bash
-pytest
+python -m pytest
+npm test
 ```
 
-Tests use synthetic MPCORB records and mocked HTTP responses; they never download
-the full catalogue.
+## Sources and limitations
 
-## Troubleshooting and performance
+- Orbit data: Minor Planet Center, MPCORB.DAT. Field meanings follow the MPC's
+  [orbit format](https://www.minorplanetcenter.net/iau/info/MPOrbitFormat.html).
+- Orbit types come from the MPC's flags, which the MPC notes are based on cuts in osculating
+  elements and are not 100% reliable.
+- MPCORB gives a numbered object either its name or its provisional designation, so named objects
+  cannot be found by their old provisional designation.
+- Planet positions in the orbit diagram use Standish's approximate mean elements, for illustration.
 
-- If `pyarrow` cannot install on a brand-new Python release, use Python 3.11–3.13.
-- A corrupt cache can be replaced with **Reparse Local File**; full tracebacks are
-  written to `data/metadata/mpc_explorer.log`.
-- MPCORB is hundreds of MB and its Parquet build can take several minutes. The UI
-  uses backend pagination and sends only the current page or a bounded plot sample.
-- Ensure sufficient disk space for the compressed file, expanded DAT, temporary
-  Parquet, and active Parquet simultaneously.
-- Remote update headers are advisory and may be absent; a forced download remains
-  available.
-
-## Scientific scope
-
-`q`, `Q`, and approximate period are derived from published osculating elements
-using `q=a(1-e)`, `Q=a(1+e)`, and `P≈a^(3/2)` in AU/years. Class labels only decode
-the two specified MPC flags; they do not claim taxonomy, diameter, dynamical family,
-or other physical properties. Consult MPC documentation and current orbital
-solutions before using results for observation planning or safety-critical work.
+The earlier Reflex app (`mpc_asteroid_explorer/`) was retired in favour of this static site; it is
+preserved in the first commit of this repository.

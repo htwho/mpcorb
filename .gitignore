@@ -12,17 +12,14 @@ data/raw/*
 data/processed/*
 data/metadata/*
 
-# Static site build output and release snapshots
-site/
-build/
+# Static site build output (site.staging/site.previous exist only during a build) and release snapshots
+/site/
+/site.staging/
+/site.previous/
+/build/
 
 # Node
 node_modules/
 
-# Legacy Reflex app artifacts
-.states/
-.web/
-.reflex/
-*.db
+# Files left by the retired Reflex app
 assets/exports/*
-!assets/exports/.gitkeep

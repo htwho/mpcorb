@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About the data · MPCORB Explorer</title>
+  <meta name="description" content="Where the MPCORB Explorer's data comes from, how it is rebuilt each week, and what the derived quantities mean.">
+  <link rel="icon" href="data:,">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("atlas-theme") || "light"; } catch { document.documentElement.dataset.theme = "light"; }</script>
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/about.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="./">MPCORB <span>Explorer</span></a>
+    <nav class="page-tabs" aria-label="Pages">
+      <a href="./">Overview</a>
+      <a href="about.html" aria-current="page">About the data</a>
+    </nav>
+    <div class="header-actions">
+      <form class="search" id="search-form" role="search">
+        <label class="visually-hidden" for="search-input">Find an object by number, name or designation</label>
+        <input id="search-input" type="search" list="search-suggestions" placeholder="Number, name or designation" autocomplete="off" spellcheck="false">
+        <datalist id="search-suggestions"></datalist>
+        <p class="search-message" id="search-message" role="status" aria-live="polite"></p>
+      </form>
+      <button class="theme-toggle" id="theme-toggle" type="button">Dark</button>
+    </div>
+  </header>
+
+  <main id="main" class="page prose">
+    <section class="hero">
+      <h1>About the data</h1>
+      <p class="lede">This site republishes the Minor Planet Center's MPCORB orbit catalogue as static files, rebuilt once a week, with a page for every object.</p>
+    </section>
+
+    <section class="card" aria-labelledby="source-title">
+      <h2 id="source-title">Source and attribution</h2>
+      <p>All orbits come from <a href="https://www.minorplanetcenter.net/iau/MPCORB.html">MPCORB.DAT</a>, published by the <a href="https://www.minorplanetcenter.net/">Minor Planet Center</a> (MPC) of the International Astronomical Union. The MPC updates the file daily; this site takes the latest copy once a week. Updated copies are available from <a href="https://www.minorplanetcenter.net/iau/MPCORB/MPCORB.DAT.gz">https://www.minorplanetcenter.net/iau/MPCORB/MPCORB.DAT.gz</a>.</p>
+      <p>Credit for each orbit belongs to the orbit computer and the observers named in its reference, as the MPC's header below explains. That header is reproduced unchanged, as the MPC asks of anyone who redistributes the file.</p>
+      <pre class="header-text" id="mpc-header">Loading the MPC header…</pre>
+    </section>
+
+    <section class="card" aria-labelledby="version-title">
+      <h2 id="version-title">This week's build</h2>
+      <dl class="kv" id="version"></dl>
+      <h3>How a build runs</h3>
+      <ul>
+        <li>Every Sunday at 15:23 UTC a GitHub Actions workflow asks the MPC whether the file has changed (by its ETag and Last-Modified headers), and stops if it has not.</li>
+        <li>Otherwise it downloads the file, checks that the gzip archive is intact, and parses all records.</li>
+        <li>Before publishing, the build must pass every check: almost no unreadable records, orbital elements within physical ranges, packed numbers consistent with the file's sections, a sanity check on (1) Ceres, no more than 1% fewer objects than last week, and no fewer numbered objects.</li>
+        <li>If any check fails, nothing is published and the previous week's site stays online.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="fields-title">
+      <h2 id="fields-title">What the fields mean</h2>
+      <p>Field definitions follow the MPC's <a href="https://www.minorplanetcenter.net/iau/info/MPOrbitFormat.html">orbit format</a>. Elements are heliocentric and osculating at the epoch given on each page, referred to the J2000 ecliptic.</p>
+      <ul>
+        <li><strong>Sections.</strong> MPCORB lists numbered objects, then unnumbered objects with perturbed multi-opposition orbits, then recent one-opposition objects with unperturbed orbits.</li>
+        <li><strong>Orbit type and flags.</strong> The lowest six bits of the four-hex-digit flag give the orbit type (1 Atira, 2 Aten, 3 Apollo, 4 Amor, 5 q &lt; 1.665 au, 6 Hungaria, 8 Hilda, 9 Jupiter Trojan, 10 distant object; 7 is for MPC internal use). Other bits mark near-Earth objects, NEOs of 1 km or larger, potentially hazardous asteroids, critical-list numbered objects and one-opposition objects seen at an earlier opposition. The MPC notes that the classification uses cuts in osculating elements and is not 100% reliable.</li>
+        <li><strong>Uncertainty U.</strong> 0 (best) to 9, from the expected runoff of the orbit's longitude over ten years. E means the eccentricity was assumed; D and F mark one-opposition orbits involving a double designation.</li>
+        <li><strong>Derived quantities.</strong> Perihelion distance q = a(1 − e), aphelion distance Q = a(1 + e), period P = a<sup>3/2</sup> years, and the Tisserand parameter with respect to Jupiter T<sub>J</sub> = a<sub>J</sub>/a + 2 cos i √((a/a<sub>J</sub>)(1 − e²)) with a<sub>J</sub> = 5.2026 au. Perihelion dates are two-body estimates from the mean anomaly and mean motion.</li>
+        <li><strong>Names.</strong> MPCORB gives each numbered object either its name or its provisional designation, not both. Named objects can therefore be found by name or number but not by their old provisional designation.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="files-title">
+      <h2 id="files-title">Data files</h2>
+      <p>Everything the pages show is in plain files under <code>data/</code>, free to download:</p>
+      <ul>
+        <li><a href="data/summary.json">summary.json</a>: counts, orbit types, uncertainty and this build's checks.</li>
+        <li><a href="data/history.json">history.json</a>: the counts recorded by every weekly build.</li>
+        <li><a href="data/manifest.json">manifest.json</a>: source version and the size and SHA-256 of every file.</li>
+        <li><code>objects/n/NNNN.tsv.gz</code>: numbered objects, 1,000 numbers per file (file 0433 holds 433,000–433,999). <code>objects/u/NNNN.tsv.gz</code>: unnumbered objects, sorted by designation, listed in <a href="data/objects/u/index.json">objects/u/index.json</a>. Values keep the MPC's published precision.</li>
+      </ul>
+      <table class="data" id="files-table"></table>
+    </section>
+
+    <section class="card" aria-labelledby="related-title">
+      <h2 id="related-title">Related</h2>
+      <ul>
+        <li><a href="https://htwho.github.io/asteroid-family-3d/">Asteroid Family Explorer</a>: Proper25 asteroid families of the main belt.</li>
+        <li><a href="https://github.com/htwho/mpcorb">Source code and weekly workflow</a> on GitHub.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Orbit data: <a href="https://www.minorplanetcenter.net/iau/MPCORB.html">Minor Planet Center, MPCORB</a>, rebuilt weekly.</p>
+    <p>Related: <a href="https://htwho.github.io/asteroid-family-3d/">Asteroid Family Explorer</a> · <a href="https://github.com/htwho/mpcorb">Source on GitHub</a></p>
+  </footer>
+</body>
+</html>
