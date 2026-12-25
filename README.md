@@ -1,134 +1,107 @@
 # MPCORB Explorer
 
-A static website for the Minor Planet Center's [MPCORB](https://www.minorplanetcenter.net/iau/MPCORB.html)
-orbit catalogue. The data is updated by hand: with a **Download latest data** button on a copy
-running on your own computer, or, for the public copy at <https://htwho.github.io/mpcorb/>, by
-running a GitHub Actions workflow.
+A website for browsing every orbit in the Minor Planet Center's
+[MPCORB](https://www.minorplanetcenter.net/iau/MPCORB.html) catalogue: about 1.6 million minor
+planets, from Ceres to objects found last month.
 
-- **Overview**: counts by section, orbit type and MPC flag, orbit quality (U), and counts at each update.
-- **Object pages** (`object.html?id=433`, `?id=2013RY194`, `?id=Eros`): elements, derived
-  quantities (q, Q, P, T_J, perihelion dates), orbit quality, decoded flags, an orbit diagram with
-  the planets, and links to the MPC, JPL and AstDyS-2.
-- **a–e–i plots** (`structure.html`): semimajor axis against eccentricity and inclination for
-  every object, filtered by orbit type, catalogue section, MPC flag, absolute magnitude H and orbit
-  quality U. Dense regions are drawn as counts per cell, recounted at each zoom; with 4,000 or fewer
-  objects in view each one is a point you can hover and click. Planets, Jupiter and Neptune
-  resonances and perihelion lines are marked; any object can be marked (`structure.html?mark=433`);
-  the objects in view download as CSV.
-- **About the data**: source, the MPC header (reproduced as the MPC asks), build checks and file checksums.
+**Open the site: <https://htwho.github.io/mpcorb/>**
 
-Sister site: [Asteroid Family Explorer](https://htwho.github.io/asteroid-family-3d/).
-Design plan (Traditional Chinese): [docs/static-site-design.zh-TW.md](docs/static-site-design.zh-TW.md).
+![Overview page: catalogue counts, orbit types and orbit quality](docs/images/overview.png)
+
+## What you can see
+
+**Overview.** How many objects the catalogue holds (numbered, unnumbered, named, near-Earth,
+potentially hazardous) and how that changed since the previous update, counts by orbit type,
+orbit quality (the uncertainty parameter U) and the flags the MPC sets.
+
+**A page for every object.** Search by number, name or designation, such as `433`, `Eros` or
+`2013 RY194`. Each page lists the orbital elements and derived values (perihelion and aphelion
+distance, period, Tisserand parameter, perihelion dates), draws the orbit among the planets, and
+links to the same object at the MPC, JPL and AstDyS-2.
+
+![Object page for (433) Eros: orbital elements and an orbit diagram](docs/images/object.png)
+
+**a–e–i plots.** Where every object sits by semimajor axis, eccentricity and inclination. Filter
+by orbit type, catalogue section, near-Earth or hazardous, brightness (H) and orbit quality (U),
+and drag to zoom in. Where few objects are in view, each one is a point you can click. Planets,
+resonances with Jupiter and Neptune, and perihelion lines are marked. You can mark any object
+to see where it lies, and download the objects in view as CSV.
+
+![a–e–i plots of the inner solar system, coloured by the number of objects per cell](docs/images/aei-plots.png)
+
+**About the data.** The source, the header of the MPC's file, the checks each update must pass,
+and the size and checksum of every data file.
+
+## How the data is updated
+
+Updates are run by hand, not on a schedule. Each one downloads the MPC's current `MPCORB.DAT`,
+parses all records and checks them, for example that no numbered object disappeared and that
+Ceres's orbit is where it should be. If any check fails, the site already online stays as it
+is. The page header shows the date of the MPC file the site was built from.
+
+Each published update also saves all records as a Parquet file in this repository's
+[Releases](https://github.com/htwho/mpcorb/releases).
 
 ## Run it on your computer
 
-Python 3.12 or newer:
+You need Python 3.12 or newer and about 2 GB of free memory:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-
 python -m pipeline serve --open
 ```
 
-This serves the site at <http://127.0.0.1:8765/>. On the overview page, the **Data update** panel
-says whether the MPC has a newer file than the one this copy was built from. **Download latest
-data** then:
+This opens the site at <http://127.0.0.1:8765/>. On a copy served this way, the Overview page
+has a **Download latest data** button. It says whether the MPC has a newer file, then downloads it
+(about 96 MB), rebuilds the site and shows each step as it goes; an update takes a minute or two.
+The first time, the same button builds the site from scratch.
 
-1. downloads `MPCORB.DAT.gz` (about 96 MB) into `data/raw/`, only if the MPC's file has changed;
-2. parses all records and runs the build checks (`pipeline/validate.py`);
-3. writes the new site, replacing the old one only if every check passed;
-4. records the update's counts in `data/metadata/history/`, so the next update can show what changed.
-
-The panel shows each step and the download's progress. A download can be cancelled; the previous
-data stays in place. An update takes a minute or two and about 2 GB of memory, in a separate
-process that ends with the update. On a fresh copy with no data yet, the same button builds the
-site for the first time.
-
-The panel appears only on pages served by `pipeline serve`. The server listens on 127.0.0.1 only,
-and starts updates only for requests from its own pages, so other websites cannot trigger one.
+## For developers
 
 ### Commands
 
 | Command | What it does |
 | --- | --- |
-| `python -m pipeline serve` | Serve the site with the update button (`--port` to change 8765, `--open` to open a browser) |
-| `python -m pipeline build` | Update from the command line: download if changed, then build `site/` |
-| `python -m pipeline build --from-local data/raw/MPCORB.DAT` | Build from a file already on disk, no download |
-| `python -m pipeline build --force-download` | Download even if the MPC reports the file unchanged |
-| `python -m pipeline build --record-history` | Also record the counts in `data/metadata/history/` (the button always does) |
+| `python -m pipeline serve` | Serve the site with the update button (`--port`, `--open`) |
+| `python -m pipeline build` | Download the MPC file if it changed, then build `site/` |
+| `python -m pipeline build --from-local data/raw/MPCORB.DAT` | Build from a file on disk |
+| `python -m pipeline build --force-download` | Download even if the MPC reports no change |
 | `python -m pipeline check` | Report whether the MPC file differs from the last recorded update |
+| `python -m pytest` and `npm test` | Run the Python and JavaScript tests |
 
-`python update_MPCORB.py` does the same as `python -m pipeline build`. Each update is named after
-the date of the MPC file it used, so rebuilding the same file replaces its entry. Downloads go to
-`data/raw/` and are never committed.
+### Publishing
 
-## Publishing the public site
+[`.github/workflows/publish.yml`](.github/workflows/publish.yml) runs from **Actions → Publish →
+Run workflow**. It stops if the MPC file has not changed (tick **force** to rebuild anyway);
+otherwise it builds and checks the site, deploys it to GitHub Pages, commits the update's counts
+to `history/` and creates the `data-YYYY-MM-DD` release. To set it up on a new repository, set
+**Settings → Pages → Source** to **GitHub Actions** and run the workflow once.
 
-[`.github/workflows/publish.yml`](.github/workflows/publish.yml) runs only when started by hand,
-from **Actions → Publish → Run workflow**:
-
-1. `pipeline check` compares the MPC file's ETag and Last-Modified with the last entry in `history/`,
-   and stops if nothing changed (tick **force** to rebuild anyway).
-2. `pipeline build` downloads, parses and checks the file. If any check fails the job stops, and
-   GitHub Pages keeps serving the site already online.
-3. The site is deployed to GitHub Pages.
-4. The counts are committed to `history/`, which the next run compares against.
-5. All records are archived as a Parquet file in a `data-YYYY-MM-DD` GitHub Release.
-
-The public site and a copy on your computer are updated separately, each with its own history.
-
-### First-time setup on GitHub
-
-1. Create the repository `htwho/mpcorb` and push `main`.
-2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
-3. Run **Actions → Publish → Run workflow**.
-
-## Data layout
+### Layout
 
 ```
-pipeline/    download, parse, validate and build; serve.py is the local server (Python)
-web/         static pages, CSS and JavaScript copied into the site (no build step; Plotly.js from a CDN)
-tests/       pytest suite and Node tests (tests/js), with a 14-record MPCORB fixture
-history/     counts of each public update, one JSON file per MPC file date (committed by the workflow)
-data/        downloads (raw/) and this computer's update history (metadata/history/), not committed
-site/        build output, not committed
-  data/summary.json, history.json, manifest.json, mpcorb-header.txt
-  data/objects/n/NNNN.tsv.gz       numbered objects, 1,000 numbers per file
-  data/objects/u/NNNN.tsv.gz       unnumbered objects sorted by designation, with index.json
-  data/search/names.json           names → numbers
-  data/search/provisional/…        provisional designations of numbered objects → numbers
-  data/elements/elements.bin.gz    a, e, i, H, U, orbit type, flags and section of every object
-  data/elements/keys.txt.gz        designations of the unnumbered objects, in the same order
-  data/elements/index.json         how elements.bin.gz is laid out
+pipeline/   download, parse, check and build (Python); serve.py is the local server
+web/        pages, CSS and JavaScript, copied into the site as they are (Plotly.js from a CDN)
+tests/      pytest and Node tests, with a 14-record MPCORB fixture
+history/    counts of each published update, committed by the workflow
+data/       downloads and local update history (not committed)
+site/       build output (not committed): object files, search indexes and
+            data/elements/, the compact table of every orbit that the a–e–i plots load
 ```
 
-Object files keep the MPC's published text for every field, so no precision is lost. They are
-gzip-compressed and decompressed in the browser with `DecompressionStream`.
-
-The a–e–i plots load `elements.bin.gz` (about 12 MB) whole and filter it in the browser. It stores
-each column as little-endian byte planes, which gzip packs smaller: a as float32, e and i as
-16-bit steps (0.00002 and 0.003°), H in hundredths of a magnitude. Rows run in the order of the
-object files: numbered objects by number, then the others by designation.
-
-## Tests
-
-```bash
-python -m pytest
-npm test
-```
+The design notes, in Traditional Chinese, are in
+[docs/static-site-design.zh-TW.md](docs/static-site-design.zh-TW.md). The first commit holds the
+earlier Reflex app that this site replaced.
 
 ## Sources and limitations
 
 - Orbit data: Minor Planet Center, MPCORB.DAT. Field meanings follow the MPC's
   [orbit format](https://www.minorplanetcenter.net/iau/info/MPOrbitFormat.html).
-- Orbit types come from the MPC's flags, which the MPC notes are based on cuts in osculating
+- Orbit types come from the MPC's flags. The MPC notes that they are based on cuts in osculating
   elements and are not 100% reliable.
-- MPCORB gives a numbered object either its name or its provisional designation, so named objects
-  cannot be found by their old provisional designation.
-- Planet positions in the orbit diagram, and the planets in the a–e–i plots, use Standish's
-  approximate mean elements, for illustration. Resonance locations are a = a_planet × (P/P_planet)^(2/3).
-
-The earlier Reflex app (`mpc_asteroid_explorer/`) was retired in favour of this static site; it is
-preserved in the first commit of this repository.
+- MPCORB gives a numbered object either its name or its provisional designation, so a named
+  object cannot be found by its old provisional designation.
+- Planet positions are computed from approximate mean elements (Standish, JPL), for
+  illustration. Resonance locations use a = a_planet × (P/P_planet)^(2/3).
