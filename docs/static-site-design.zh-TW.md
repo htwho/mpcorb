@@ -35,7 +35,7 @@
 ### 2.2 其他
 
 - 這個資料夾目前不是獨立的 git repo，它在 `/Users/htwho/github` 這個沒有任何 commit 的 repo 底下。開新 repo 前，`.gitignore` 要補上 `data/raw/*`：現在只排除 `*.gz`，315 MB 的 `MPCORB.DAT` 會被 commit 進去
-- `update_MPCORB.py` 在下載成功之前就先刪掉舊檔（第 41 行）。由新的建置流程取代
+- `update_MPCORB.py` 在下載成功之前就先刪掉舊檔（第 41 行）。由新的建置流程取代；這個檔案已在 2026-12-26 移除，改用 `python -m pipeline build`
 - `rxconfig.py` 加上 `telemetry_enabled=False`。目前 log 裡只有 Reflex 回報 PostHog 的紀錄
 
 ## 3. 資料來源
