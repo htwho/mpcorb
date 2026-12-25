@@ -25,9 +25,8 @@ async function main() {
     const manifest = await fetchJSON("manifest.json");
     const source = manifest.source ?? {};
     list(document.getElementById("version"), [
-      ["Build date", manifest.date],
-      ["Built at", manifest.built_at],
       ["MPC file date", source.last_modified ? `${formatHttpDate(source.last_modified)} (${source.last_modified})` : null],
+      ["Built at", manifest.built_at],
       ["MPC ETag", source.etag ?? "not recorded (built from a local file)"],
       ["Dataset version", manifest.dataset_version],
     ]);

@@ -5,7 +5,8 @@ import httpx
 import pytest
 
 from pipeline import cli
-from pipeline.fetch import fetch
+from pipeline.fetch import FetchResult, data_date, fetch, same_version
+from pipeline.progress import PREFIX
 
 URL = "https://example.test/MPCORB.DAT.gz"
 PAYLOAD = b"MPCORB test content\n"
@@ -93,7 +94,7 @@ def test_build_from_local_end_to_end(tmp_path, fixture_path):
     assert code == 0
     assert json.loads((out / "data/summary.json").read_text())["counts"]["numbered"] == 9
     assert (history_dir / "2026-12-27.json").exists()
-    # a later build with a bigger previous week fails its gates and leaves the site alone
+    # a later build whose previous update had more objects fails its gates and leaves the site alone
     (history_dir / "2027-01-02.json").write_text(json.dumps(
         {"date": "2027-01-02", "source": {}, "counts": {"total": 99, "numbered": 99}}))
     before = (out / "data/summary.json").read_text()
@@ -101,3 +102,66 @@ def test_build_from_local_end_to_end(tmp_path, fixture_path):
                      "--history-dir", str(history_dir), "--date", "2027-01-09"])
     assert code == 2
     assert (out / "data/summary.json").read_text() == before
+
+
+def test_download_reports_progress(tmp_path):
+    gz, raw, state = paths(tmp_path)
+    body = gzip.compress(PAYLOAD * 1000)
+    seen = []
+    fetch(URL, gz, raw, state, client=client_for(lambda request: httpx.Response(200, content=body)),
+          progress=lambda done, total: seen.append((done, total)))
+    assert seen and seen[-1] == (len(body), len(body))
+
+
+@pytest.mark.parametrize("a, b, same", [
+    ({"etag": '"x"', "last_modified": "A"}, {"etag": '"x"', "last_modified": "B"}, True),
+    ({"etag": '"x"', "last_modified": "A"}, {"etag": '"y"', "last_modified": "A"}, False),
+    ({"etag": None, "last_modified": "A"}, {"etag": '"y"', "last_modified": "A"}, True),
+    ({"etag": None, "last_modified": None}, {"etag": None, "last_modified": None}, False),
+    ({}, {"etag": '"x"'}, False),
+])
+def test_same_version(a, b, same):
+    assert same_version(a, b) is same
+
+
+def test_data_date():
+    assert data_date("Thu, 24 Dec 2026 12:48:20 GMT") == "2026-12-24"
+    assert data_date(None) is None and data_date("not a date") is None
+
+
+def progress_events(output):
+    return [json.loads(line[len(PREFIX):]) for line in output.splitlines() if line.startswith(PREFIX)]
+
+
+def test_build_progress_and_if_changed(tmp_path, fixture_path, monkeypatch, capsys):
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("ok")
+    out, history_dir = tmp_path / "site", tmp_path / "history"
+    common = ["--out", str(out), "--web-dir", str(web), "--history-dir", str(history_dir), "--progress"]
+    assert cli.main(["build", "--from-local", str(fixture_path), "--record-history", *common]) == 0
+    events = progress_events(capsys.readouterr().out)
+    assert [e["step"] for e in events] == ["parse", "validate", "write", "done"]
+    summary = json.loads((out / "data/summary.json").read_text())
+    # a build is named after the MPC file's date, not the day it ran
+    assert summary["date"] == data_date(summary["source"]["last_modified"]) == events[-1]["date"]
+    assert (history_dir / f"{summary['date']}.json").exists()
+
+    # the MPC answers 304 for the file this site already holds: nothing is rebuilt
+    def not_modified(url, gz_path, raw_path, state_path, force=False, progress=None):
+        return FetchResult(url, False, None, summary["source"]["last_modified"], 1, "now")
+    monkeypatch.setattr(cli, "fetch", not_modified)
+    before = (out / "data/manifest.json").stat().st_mtime_ns
+    assert cli.main(["build", "--if-changed", "--raw-path", str(fixture_path), *common]) == 0
+    assert [e["step"] for e in progress_events(capsys.readouterr().out)] == ["download", "unchanged"]
+    assert (out / "data/manifest.json").stat().st_mtime_ns == before
+
+
+def test_build_progress_reports_errors(tmp_path, monkeypatch, capsys):
+    def offline(*args, **kwargs):
+        raise httpx.ConnectError("network is unreachable")
+    monkeypatch.setattr(cli, "fetch", offline)
+    assert cli.main(["build", "--progress", "--out", str(tmp_path / "site"), "--history-dir", str(tmp_path)]) == 1
+    output = capsys.readouterr().out
+    assert progress_events(output)[-1] == {"step": "failed", "message": "ConnectError: network is unreachable"}
+    assert "Traceback" in output

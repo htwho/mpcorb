@@ -1,12 +1,19 @@
 import gzip
 import json
+import shutil
+import subprocess
+from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from pipeline import history
-from pipeline.build import build_site, compute_counts, compute_summary, history_entry, jd_from_date, write_snapshot
+from pipeline.build import (ELEMENT_FLAG_BITS, ELEMENT_U_CODES, build_site, compute_counts, compute_summary,
+                            history_entry, jd_from_date, write_snapshot)
 from pipeline.validate import run_gates
 
+ROOT = Path(__file__).resolve().parents[1]
 SOURCE = {"url": "https://example.test/MPCORB.DAT.gz", "etag": '"abc"', "last_modified": "Thu, 24 Dec 2026 12:48:20 GMT"}
 
 
@@ -58,6 +65,92 @@ def test_unnumbered_shards_sorted_by_key_with_index(site):
     assert keys == sorted(keys) == ["1942RH", "1960SB1", "2013RY194", "2014WA620", "4847P-L"]
     assert rows[1][rows[0].index("number")] == ""
 
+
+
+def read_elements(out):
+    """The a–e–i data file decoded the way index.json describes it."""
+    index = json.loads((out / "data/elements/index.json").read_text())
+    raw = gzip.decompress((out / "data" / index["data"]).read_bytes())
+    n, columns = index["rows"], {}
+    for column in index["columns"]:
+        dtype = np.dtype(column["type"]).newbyteorder("<")
+        planes = np.frombuffer(raw, np.uint8, n * dtype.itemsize, column["offset"]).reshape(dtype.itemsize, n)
+        columns[column["name"]] = np.ascontiguousarray(planes.T).view(dtype).ravel()
+    return index, columns
+
+
+def test_elements_file_holds_every_object_in_shard_order(site, catalogue):
+    out, manifest, _ = site
+    index, columns = read_elements(out)
+    spec = {c["name"]: c for c in index["columns"]}
+    frame = catalogue.frame
+    numbered = frame[frame["is_numbered"]].sort_values("number")
+    others = frame[~frame["is_numbered"]].sort_values("key")
+    order = pd.concat([numbered, others])
+    assert index["rows"] == 14 and index["numbered"] == 9
+    assert columns["number"].tolist() == numbered["number"].astype(int).tolist() + [0] * 5
+    keys = gzip.decompress((out / "data" / index["keys"]).read_bytes()).decode().splitlines()
+    assert keys == others["key"].tolist() == ["1942RH", "1960SB1", "2013RY194", "2014WA620", "4847P-L"]
+
+    assert np.allclose(columns["a"], order["a_num"].to_numpy(), rtol=1e-7, atol=0)
+    for name, source in (("e", "e_num"), ("i", "incl_num")):
+        error = np.abs(columns[name] * spec[name]["scale"] - order[source].to_numpy())
+        assert error.max() <= spec[name]["scale"] / 2 + 1e-12, name
+    h = order["H_num"].to_numpy()
+    blank = columns["H"] == spec["H"]["missing"]
+    assert (blank == np.isnan(h)).all()
+    assert np.allclose(columns["H"][~blank] * 0.01, h[~blank])
+    assert [ELEMENT_U_CODES[c] if c != 255 else "" for c in columns["U"]] == order["U"].astype(str).tolist()
+    assert columns["orbit_type"].tolist() == order["orbit_type"].tolist()
+    assert np.bincount(columns["section"]).tolist() == [9, 4, 1]
+
+    bits = ELEMENT_FLAG_BITS
+    assert columns["flags"][0] == bits["critical_list"] | bits["named"]  # (1) Ceres
+    assert columns["flags"][2] == bits["neo"] | bits["neo_1km"] | bits["named"]  # (433) Eros
+    counts = compute_counts(frame)
+    for name in ("neo", "neo_1km", "pha", "critical_list", "named"):
+        assert int((columns["flags"] & bits[name] > 0).sum()) == counts[name], name
+    assert manifest["files"]["elements/elements.bin.gz"]["rows"] == 14
+    assert manifest["files"]["elements/keys.txt.gz"]["rows"] == 5
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_browser_decoder_reads_the_elements_file(site):
+    out, _, _ = site
+    index, columns = read_elements(out)
+    script = "\n".join([
+        'import { readFileSync } from "node:fs";',
+        'import { gunzipSync } from "node:zlib";',
+        f'import * as el from "{(ROOT / "web/js/elements.js").as_uri()}";',
+        f"const root = {json.dumps(str(out / 'data'))};",
+        'const index = JSON.parse(readFileSync(`${root}/elements/index.json`, "utf8"));',
+        "const cat = el.makeCatalogue(index, new Uint8Array(gunzipSync(readFileSync(`${root}/${index.data}`))));",
+        'const all = { types: null, sections: null, only: "", h: [null, null], u: null };',
+        "const rows = Array.from({ length: cat.n }, (_, r) => r);",
+        "console.log(JSON.stringify({ number: Array.from(cat.columns.number), a: Array.from(cat.columns.a),",
+        "  e: rows.map((r) => el.eOf(cat, r)), i: rows.map((r) => el.iOf(cat, r)), H: rows.map((r) => el.hOf(cat, r)),",
+        "  U: rows.map((r) => el.uOf(cat, r)), section: Array.from(cat.columns.section),",
+        '  pha: Array.from(el.selectRows(cat, { ...all, only: "pha" })),',
+        "  numberedNeo: Array.from(el.selectRows(cat, { ...all, only: \"neo\", sections: [0] })) }));",
+    ])
+    result = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True,
+                            check=True, timeout=60)
+    data = json.loads(result.stdout)
+    spec = {c["name"]: c for c in index["columns"]}
+
+    def decoded(name):
+        raw = columns[name]
+        return [None if v == spec[name]["missing"] else float(v) * spec[name]["scale"] for v in raw]
+
+    assert data["number"] == columns["number"].tolist()
+    assert data["a"] == [float(v) for v in columns["a"]]
+    for name in ("e", "i", "H"):
+        assert data[name] == pytest.approx(decoded(name)), name
+    assert data["U"] == [ELEMENT_U_CODES[c] if c != 255 else "" for c in columns["U"]]
+    assert data["section"] == columns["section"].tolist()
+    flags = columns["flags"]
+    assert data["pha"] == np.flatnonzero(flags & ELEMENT_FLAG_BITS["pha"]).tolist()
+    assert data["numberedNeo"] == np.flatnonzero((flags & ELEMENT_FLAG_BITS["neo"] > 0) & (columns["section"] == 0)).tolist()
 
 def test_search_files(site):
     out, _, _ = site

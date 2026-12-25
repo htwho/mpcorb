@@ -148,7 +148,7 @@ export function positionFromMeanAnomaly(elements) {
 
 // Approximate Keplerian elements of the planets, J2000 ecliptic (Standish, JPL; valid 1800-2050).
 // [a, e, I, L, long. perihelion, long. node] and their rates per Julian century.
-const PLANET_ELEMENTS = [
+export const PLANET_ELEMENTS = [
   ["Mercury", [0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593],
     [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]],
   ["Venus", [0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255],

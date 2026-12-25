@@ -20,6 +20,3 @@ data/metadata/*
 
 # Node
 node_modules/
-
-# Files left by the retired Reflex app
-assets/exports/*

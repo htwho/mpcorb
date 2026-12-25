@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>a–e–i plots · MPCORB Explorer</title>
+  <meta name="description" content="Semimajor axis against eccentricity and inclination for every object in the MPC's MPCORB catalogue, filtered by orbit type, catalogue section, absolute magnitude and orbit quality.">
+  <link rel="icon" href="data:,">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("atlas-theme") || "light"; } catch { document.documentElement.dataset.theme = "light"; }</script>
+  <link rel="stylesheet" href="css/site.css">
+  <script src="https://cdn.plot.ly/plotly-cartesian-2.35.3.min.js" defer></script>
+  <script type="module" src="js/structure.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="./">MPCORB <span>Explorer</span></a>
+    <nav class="page-tabs" aria-label="Pages">
+      <a href="./">Overview</a>
+      <a href="structure.html" aria-current="page">a–e–i plots</a>
+      <a href="about.html">About the data</a>
+    </nav>
+    <div class="header-actions">
+      <form class="search" id="search-form" role="search">
+        <label class="visually-hidden" for="search-input">Find an object by number, name or designation</label>
+        <input id="search-input" type="search" list="search-suggestions" placeholder="Number, name or designation" autocomplete="off" spellcheck="false">
+        <datalist id="search-suggestions"></datalist>
+        <p class="search-message" id="search-message" role="status" aria-live="polite"></p>
+      </form>
+      <button class="theme-toggle" id="theme-toggle" type="button">Dark</button>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <section class="hero">
+      <h1>Semimajor axis, eccentricity and inclination</h1>
+      <p class="lede">Where every object in the catalogue sits by its osculating orbital elements. Choose which objects to show, drag across a plot to zoom in, and mark any object to see where it lies.</p>
+      <p class="version" id="version">Loading the data version…</p>
+    </section>
+
+    <form class="filters" id="filters" aria-label="Filters">
+      <div class="filter">
+        <label for="f-view">View</label>
+        <select id="f-view">
+          <option value="inner">Inner solar system</option>
+          <option value="main">Main belt</option>
+          <option value="outer">Outer solar system</option>
+          <option value="all">Whole catalogue</option>
+          <option value="custom" disabled>Zoomed in</option>
+        </select>
+      </div>
+      <details class="filter dropdown" id="f-types">
+        <summary><span class="filter-label">Orbit types</span><span class="filter-value" id="f-types-value">All</span></summary>
+        <div class="dropdown-panel">
+          <div class="dropdown-actions"><button class="button button-small" type="button" data-pick="all">All</button><button class="button button-small" type="button" data-pick="none">None</button></div>
+          <fieldset class="checklist"><legend class="visually-hidden">Orbit types to show</legend></fieldset>
+        </div>
+      </details>
+      <details class="filter dropdown" id="f-sections">
+        <summary><span class="filter-label">Catalogue section</span><span class="filter-value" id="f-sections-value">All</span></summary>
+        <div class="dropdown-panel">
+          <div class="dropdown-actions"><button class="button button-small" type="button" data-pick="all">All</button><button class="button button-small" type="button" data-pick="none">None</button></div>
+          <fieldset class="checklist"><legend class="visually-hidden">Catalogue sections to show</legend></fieldset>
+        </div>
+      </details>
+      <div class="filter">
+        <label for="f-only">Only</label>
+        <select id="f-only"><option value="">All objects</option></select>
+      </div>
+      <div class="filter" role="group" aria-labelledby="f-h-label">
+        <span class="filter-label" id="f-h-label">Absolute magnitude H</span>
+        <span class="range-inputs">
+          <input id="f-hmin" type="number" step="0.1" inputmode="decimal" placeholder="from" aria-label="H from">
+          <span aria-hidden="true">–</span>
+          <input id="f-hmax" type="number" step="0.1" inputmode="decimal" placeholder="to" aria-label="H to">
+        </span>
+      </div>
+      <div class="filter">
+        <label for="f-u">Orbit quality</label>
+        <select id="f-u">
+          <option value="">Any U</option>
+          <option value="0">U = 0</option>
+          <option value="1">U ≤ 1</option>
+          <option value="2">U ≤ 2</option>
+          <option value="3">U ≤ 3</option>
+          <option value="4">U ≤ 4</option>
+          <option value="5">U ≤ 5</option>
+          <option value="6">U ≤ 6</option>
+          <option value="7">U ≤ 7</option>
+          <option value="8">U ≤ 8</option>
+          <option value="9">U ≤ 9</option>
+        </select>
+      </div>
+      <button class="button filter-reset" id="f-reset" type="button">Reset filters</button>
+    </form>
+
+    <section class="card plot-card" aria-labelledby="plot-title">
+      <div class="plot-head">
+        <div>
+          <h2 id="plot-title">a–e and a–i</h2>
+          <p class="plot-status" id="plot-status" role="status" aria-live="polite">Loading the orbital elements…</p>
+        </div>
+        <div class="plot-tools">
+          <div class="density-key" id="density-key" hidden>
+            <span class="key-title">Objects per cell</span>
+            <span class="key-ramp" aria-hidden="true"></span>
+            <span class="key-ticks" id="density-ticks"></span>
+          </div>
+          <form class="mark-form" id="mark-form" role="search">
+            <label class="visually-hidden" for="mark-input">Mark an object by number, name or designation</label>
+            <input id="mark-input" type="search" placeholder="Mark an object" autocomplete="off" spellcheck="false">
+            <button class="button" type="submit">Mark</button>
+            <button class="button" id="mark-clear" type="button" hidden>Clear</button>
+          </form>
+        </div>
+      </div>
+      <p class="mark-message" id="mark-message" role="status" aria-live="polite"></p>
+      <progress class="bar" id="plot-progress" max="1" value="0" aria-label="Loading progress" hidden></progress>
+      <div id="aei-chart" class="chart chart-aei" role="img" aria-label="Two plots sharing the semimajor axis a: eccentricity e above and inclination i below. The tables below the plots list the same selection."></div>
+      <div class="plot-foot">
+        <label class="check"><input type="checkbox" id="f-refs" checked> Planets, resonances and perihelion lines</label>
+        <button class="button" id="view-reset" type="button">Reset zoom</button>
+      </div>
+      <p class="note" id="plot-note"></p>
+      <p class="note">Labels along the top mark mean-motion resonances with Jupiter (inside 5.2 au) and Neptune (beyond 30 au). Objects above a dashed line q = a(1 − e) have perihelia inside it: 1.3 au for near-Earth objects, 1.665 au for Mars-crossers, 30.1 au for Neptune-crossers.</p>
+    </section>
+
+    <section class="grid-2">
+      <article class="card" aria-labelledby="types-title">
+        <h2 id="types-title">In view, by orbit type</h2>
+        <p class="card-sub">Objects inside the plotted ranges that pass the filters</p>
+        <table id="types-table"></table>
+      </article>
+      <article class="card" aria-labelledby="bright-title">
+        <h2 id="bright-title">Brightest objects in view</h2>
+        <p class="card-sub">Smallest absolute magnitude H first: for a given albedo, the largest objects</p>
+        <table id="bright-table"></table>
+        <h3>Download</h3>
+        <p><button class="button" id="csv-download" type="button" disabled>Download the objects in view as CSV</button></p>
+        <p class="note">The plots and the CSV use rounded values: a to 7 significant digits, e to 0.00002 and i to 0.003°. Object pages and the MPC file give full precision.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Orbit data: <a href="https://www.minorplanetcenter.net/iau/MPCORB.html">Minor Planet Center, MPCORB</a>. See <a href="about.html">About the data</a> for sources and methods.</p>
+  </footer>
+</body>
+</html>

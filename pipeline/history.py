@@ -1,4 +1,8 @@
-"""Weekly summary files under history/, committed back to the repository by the weekly workflow."""
+"""Counts recorded by each update, one JSON file per MPC file date.
+
+A copy on this computer keeps them in data/metadata/history/; the public site's are in history/,
+committed by the Publish workflow.
+"""
 from __future__ import annotations
 
 import json
@@ -22,7 +26,7 @@ def load(history_dir: Path) -> list[dict[str, Any]]:
 
 
 def latest_before(entries: list[dict[str, Any]], date: str) -> dict[str, Any] | None:
-    """The most recent entry from an earlier day, so a same-day rerun compares against last week."""
+    """The most recent entry for an earlier MPC file, so rebuilding the same file compares against the one before."""
     earlier = [entry for entry in entries if entry["date"] < date]
     return earlier[-1] if earlier else None
 

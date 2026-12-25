@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MPCORB Explorer · Minor planet orbits, rebuilt weekly</title>
-  <meta name="description" content="Every minor planet orbit in the Minor Planet Center's MPCORB catalogue, rebuilt weekly: counts by orbit type, orbit quality, and a page for each object.">
+  <title>MPCORB Explorer · Minor planet orbits from the MPC</title>
+  <meta name="description" content="Every minor planet orbit in the Minor Planet Center's MPCORB catalogue: counts by orbit type, orbit quality, and a page for each object.">
   <link rel="icon" href="data:,">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("atlas-theme") || "light"; } catch { document.documentElement.dataset.theme = "light"; }</script>
   <link rel="stylesheet" href="css/site.css">
@@ -17,6 +17,7 @@
     <a class="brand" href="./">MPCORB <span>Explorer</span></a>
     <nav class="page-tabs" aria-label="Pages">
       <a href="./" aria-current="page">Overview</a>
+      <a href="structure.html">a–e–i plots</a>
       <a href="about.html">About the data</a>
     </nav>
     <div class="header-actions">
@@ -32,9 +33,28 @@
 
   <main id="main" class="page">
     <section class="hero">
-      <h1>Minor planet orbits from the MPC, rebuilt every week</h1>
+      <h1>Minor planet orbits from the Minor Planet Center</h1>
       <p class="lede">All the orbits in the Minor Planet Center's MPCORB catalogue, from Ceres to objects found last month. Search for any object by its number, name or designation.</p>
       <p class="version" id="version">Loading the data version…</p>
+    </section>
+
+    <section class="card update-panel" id="update-panel" aria-labelledby="update-title" hidden>
+      <div class="update-row">
+        <div>
+          <h2 id="update-title">Data update</h2>
+          <p class="update-status" id="update-status" role="status" aria-live="polite"></p>
+          <p class="update-detail" id="update-detail"></p>
+        </div>
+        <div class="update-actions">
+          <button class="button button-primary" id="update-start" type="button">Download latest data</button>
+          <button class="button" id="update-cancel" type="button" hidden>Cancel</button>
+          <button class="button button-primary" id="update-reload" type="button" hidden>Reload page</button>
+        </div>
+      </div>
+      <progress id="update-progress" max="1" value="0" aria-label="Download progress" hidden></progress>
+      <ol class="update-steps" id="update-steps" aria-label="Update steps" hidden></ol>
+      <details class="table-view" id="update-log-view" hidden><summary>Show the update log</summary><pre class="header-text" id="update-log"></pre></details>
+      <p class="note">Shown only on this computer, by <code>python -m pipeline serve</code>. The new data replaces the old only if every build check below passes.</p>
     </section>
 
     <section aria-labelledby="counts-title">
@@ -63,11 +83,11 @@
     </section>
 
     <section class="card" aria-labelledby="trend-title">
-      <h2 id="trend-title">Week by week</h2>
-      <p class="card-sub">Counts recorded by each weekly build</p>
+      <h2 id="trend-title">Update by update</h2>
+      <p class="card-sub">Counts recorded at each data update, by the date of the MPC file</p>
       <div class="grid-2" id="trend-charts" hidden>
-        <div><h3>All objects</h3><div id="trend-total" class="chart chart-small" role="img" aria-label="Line chart of the total number of objects per weekly build"></div></div>
-        <div><h3>Numbered objects</h3><div id="trend-numbered" class="chart chart-small" role="img" aria-label="Line chart of numbered objects per weekly build"></div></div>
+        <div><h3>All objects</h3><div id="trend-total" class="chart chart-small" role="img" aria-label="Line chart of the total number of objects at each update"></div></div>
+        <div><h3>Numbered objects</h3><div id="trend-numbered" class="chart chart-small" role="img" aria-label="Line chart of numbered objects at each update"></div></div>
       </div>
       <details class="table-view" id="trend-table-view" hidden><summary>Show as a table</summary><table id="trend-table"></table></details>
       <p class="note" id="trend-note"></p>
@@ -89,14 +109,13 @@
 
     <section class="card" aria-labelledby="checks-title">
       <h2 id="checks-title">Build checks</h2>
-      <p class="card-sub">A weekly build is published only if every check passes</p>
+      <p class="card-sub">New data replaces the old only if every check passes</p>
       <ul class="checks" id="checks"></ul>
     </section>
   </main>
 
   <footer class="site-footer">
-    <p>Orbit data: <a href="https://www.minorplanetcenter.net/iau/MPCORB.html">Minor Planet Center, MPCORB</a>, rebuilt weekly. See <a href="about.html">About the data</a> for sources and methods.</p>
-    <p>Related: <a href="https://htwho.github.io/asteroid-family-3d/">Asteroid Family Explorer</a> · <a href="https://github.com/htwho/mpcorb">Source on GitHub</a></p>
+    <p>Orbit data: <a href="https://www.minorplanetcenter.net/iau/MPCORB.html">Minor Planet Center, MPCORB</a>. See <a href="about.html">About the data</a> for sources and methods.</p>
   </footer>
 </body>
 </html>

@@ -19,18 +19,63 @@ export function fetchJSON(path) {
   }));
 }
 
-/** Text of a .gz data file. GitHub Pages serves .gz as-is, so decompress in the browser. */
+/** GitHub Pages serves .gz files as-is, so decompress in the browser (unless a server already did). */
+function gunzip(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new Response(bytes);
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("This browser cannot decompress the data files (DecompressionStream is missing).");
+  }
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")));
+}
+
+/** Text of a .gz data file. */
 async function fetchGzipText(path) {
   const response = await fetch(DATA_ROOT + path);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new TextDecoder().decode(bytes); // already decoded
-  if (typeof DecompressionStream === "undefined") {
-    throw new Error("This browser cannot decompress the data files (DecompressionStream is missing).");
+  return gunzip(new Uint8Array(await response.arrayBuffer())).text();
+}
+
+/** Contents of a .gz data file as bytes; onProgress(received, total) runs as it downloads. */
+export async function fetchGzipBytes(path, onProgress = () => {}) {
+  const response = await fetch(DATA_ROOT + path);
+  if (!response.ok) {
+    const error = new Error(`${path}: HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).text();
+  const total = Number(response.headers.get("content-length")) || null;
+  let bytes;
+  if (response.body?.getReader) {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      onProgress(received, total);
+    }
+    bytes = new Uint8Array(received);
+    let at = 0;
+    for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
+  } else {
+    bytes = new Uint8Array(await response.arrayBuffer());
+    onProgress(bytes.length, total);
+  }
+  return new Uint8Array(await gunzip(bytes).arrayBuffer());
+}
+
+/** Lines of a .gz text file (cached, like the shards). */
+export function fetchGzipLines(path) {
+  if (shardCache.has(path)) return shardCache.get(path);
+  return remember(shardCache, path, fetchGzipText(path).then((text) => {
+    if (text === null) throw new Error(`${path}: HTTP 404`);
+    const lines = text.split("\n");
+    if (lines[lines.length - 1] === "") lines.pop();
+    return lines;
+  }));
 }
 
 export function parseTSV(text, hasHeader = true) {

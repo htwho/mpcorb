@@ -24,6 +24,10 @@ OBJECT_COLUMNS = ["packed", "number", "readable", "section", "H", "G", "epoch", 
                   "incl", "e", "n", "a", "U", "ref", "nobs", "nopp", "arc", "rms", "perts", "computer",
                   "flags", "last_obs"]
 U_ORDER = [str(d) for d in range(10)] + ["E", "D", "F", ""]
+# The a–e–i data file (elements/): U as an index into this list, and one bit per flag.
+ELEMENT_U_CODES = [str(d) for d in range(10)] + ["E", "D", "F"]
+ELEMENT_FLAG_BITS = {"neo": 1, "neo_1km": 2, "pha": 4, "critical_list": 8, "one_opposition_earlier": 16, "named": 32}
+SECTION_LABELS = ["numbered", "unnumbered", "one-opposition"]
 
 
 def jd_from_date(date: str) -> float:
@@ -161,11 +165,22 @@ def history_entry(summary: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _write_objects(writer: Writer, frame: pd.DataFrame) -> dict[str, Any]:
+def _row_order(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Positions of numbered objects by number, and of the others by designation key, with those keys."""
     is_numbered = frame["is_numbered"].to_numpy()
     numbers = frame["number"].to_numpy(dtype=np.float64, na_value=np.nan)
     positions = np.flatnonzero(is_numbered)
-    order = positions[np.argsort(numbers[positions], kind="stable")]
+    numbered = positions[np.argsort(numbers[positions], kind="stable")]
+    positions = np.flatnonzero(~is_numbered)
+    keys = np.array(frame["key"].to_numpy(dtype=object)[positions], dtype=str)
+    sort = np.argsort(keys, kind="stable")
+    return numbered, positions[sort], keys[sort]
+
+
+def _write_objects(writer: Writer, frame: pd.DataFrame, numbered: np.ndarray, unnumbered: np.ndarray,
+                   keys: np.ndarray) -> dict[str, Any]:
+    numbers = frame["number"].to_numpy(dtype=np.float64, na_value=np.nan)
+    order = numbered
     lines = _tsv_lines(frame, OBJECT_COLUMNS, order)
     header = "\t".join(OBJECT_COLUMNS)
     shard_ids = numbers[order].astype(np.int64) // OBJECT_SHARD_SIZE
@@ -176,10 +191,7 @@ def _write_objects(writer: Writer, frame: pd.DataFrame) -> dict[str, Any]:
         writer.write(f"objects/n/{int(shard_ids[lo]):04d}.tsv.gz",
                      _gzip(_shard_text(header, lines, lo, hi)), hi - lo, "objects/n")
 
-    positions = np.flatnonzero(~is_numbered)
-    keys = np.array(frame["key"].to_numpy(dtype=object)[positions], dtype=str)
-    sort = np.argsort(keys, kind="stable")
-    keys, order = keys[sort], positions[sort]
+    order = unnumbered
     lines = _tsv_lines(frame, ["key"] + OBJECT_COLUMNS, order)
     header_u = "\t".join(["key"] + OBJECT_COLUMNS)
     first_keys = []
@@ -192,6 +204,70 @@ def _write_objects(writer: Writer, frame: pd.DataFrame) -> dict[str, Any]:
                 {"shard_size": OBJECT_SHARD_SIZE, "count": len(keys), "first_keys": first_keys},
                 rows=len(first_keys), compact=True)
     return {"numbered_shard_size": OBJECT_SHARD_SIZE, "columns": OBJECT_COLUMNS}
+
+
+def _quantized(values: np.ndarray, top: float, missing: int, dtype: str) -> tuple[np.ndarray, float]:
+    """Values in [0, top] as integers 0..missing-1 (missing marks a blank value), and the scale back."""
+    scale = top / (missing - 1)
+    steps = np.round(np.clip(values, 0, top) / scale)
+    return np.where(np.isfinite(values), steps, missing).astype(dtype), scale
+
+
+def _byte_planes(array: np.ndarray) -> bytes:
+    """Little-endian bytes split into planes, all first bytes then all second bytes: gzip packs it smaller."""
+    data = np.ascontiguousarray(array, dtype=array.dtype.newbyteorder("<")).view(np.uint8)
+    return data.reshape(len(array), array.dtype.itemsize).T.tobytes()
+
+
+def _write_elements(writer: Writer, frame: pd.DataFrame, numbered: np.ndarray, unnumbered: np.ndarray,
+                    keys: np.ndarray) -> None:
+    """a, e, i and the filter fields of every object, for the plots page to load whole and query."""
+    order = np.concatenate([numbered, unnumbered])
+    number = frame["number"].to_numpy(dtype=np.int64, na_value=0)[order].astype(np.uint32)
+    a = frame["a_num"].to_numpy(dtype=np.float64)[order].astype(np.float32)
+    e, e_scale = _quantized(frame["e_num"].to_numpy(dtype=np.float64)[order], 1.0, 65535, "<u2")
+    i, i_scale = _quantized(frame["incl_num"].to_numpy(dtype=np.float64)[order], 180.0, 65535, "<u2")
+    h_values = frame["H_num"].to_numpy(dtype=np.float64)[order]
+    h = np.where(np.isfinite(h_values), np.round(np.clip(h_values, -327, 327) * 100), -32768).astype("<i2")
+    u_codes = pd.Series(frame["U"].astype(str).to_numpy()[order]).map(
+        {code: k for k, code in enumerate(ELEMENT_U_CODES)})
+    u = u_codes.fillna(255).to_numpy().astype(np.uint8)
+    bits = np.zeros(len(order), np.uint8)
+    for column, bit in ELEMENT_FLAG_BITS.items():
+        values = frame["name"].notna().to_numpy() if column == "named" else frame[column].to_numpy(dtype=bool)
+        bits |= np.where(values[order], bit, 0).astype(np.uint8)
+
+    columns = [
+        ("number", number, {"note": "0 for unnumbered objects"}),
+        ("a", a, {"unit": "au"}),
+        ("e", e, {"scale": e_scale, "missing": 65535}),
+        ("i", i, {"scale": i_scale, "missing": 65535, "unit": "deg"}),
+        ("H", h, {"scale": 0.01, "missing": -32768, "unit": "mag"}),
+        ("U", u, {"codes": ELEMENT_U_CODES, "missing": 255}),
+        ("orbit_type", frame["orbit_type"].to_numpy()[order].astype(np.uint8), {}),
+        ("flags", bits, {"bits": ELEMENT_FLAG_BITS}),
+        ("section", frame["section"].to_numpy()[order].astype(np.uint8), {"values": SECTION_LABELS}),
+    ]
+    payload, layout, offset = [], [], 0
+    for name, values, extra in columns:
+        planes = _byte_planes(values)
+        layout.append({"name": name, "type": values.dtype.name, "offset": offset, **extra})
+        payload.append(planes)
+        offset += len(planes)
+    writer.write("elements/elements.bin.gz", gzip.compress(b"".join(payload), compresslevel=6, mtime=0),
+                 rows=len(order))
+    writer.write("elements/keys.txt.gz", _gzip("".join(f"{key}\n" for key in keys)), rows=len(keys))
+    writer.json("elements/index.json", {
+        "schema": 1,
+        "rows": int(len(order)),
+        "numbered": int(len(numbered)),
+        "order": "numbered objects by number, then the others by designation key, as in objects/u",
+        "layout": "each column stored as little-endian byte planes: all first bytes, then all second bytes",
+        "data": "elements/elements.bin.gz",
+        "keys": "elements/keys.txt.gz",
+        "columns": layout,
+        "orbit_types": {str(code): label for code, label in flags.ORBIT_TYPES.items()},
+    })
 
 
 def _write_search(writer: Writer, frame: pd.DataFrame) -> None:
@@ -214,7 +290,7 @@ def _write_search(writer: Writer, frame: pd.DataFrame) -> None:
 
 
 def write_snapshot(catalogue: Catalogue, path: Path) -> None:
-    """Compact archive of this week's records (published as a GitHub Release asset)."""
+    """Compact archive of all records (the Publish workflow attaches it to a GitHub Release)."""
     frame = catalogue.frame
     columns = {c: _as_string_array(frame[c]) for c in OBJECT_COLUMNS if c not in ("number", "section")}
     columns["number"] = pa.array(frame["number"].array)
@@ -234,7 +310,9 @@ def build_site(catalogue: Catalogue, out_dir: Path, web_dir: Path, summary: dict
     writer = Writer(staging / "data")
 
     frame = catalogue.frame
-    object_info = _write_objects(writer, frame)
+    numbered, unnumbered, keys = _row_order(frame)
+    object_info = _write_objects(writer, frame, numbered, unnumbered, keys)
+    _write_elements(writer, frame, numbered, unnumbered, keys)
     _write_search(writer, frame)
     writer.json("summary.json", summary)
     writer.json("history.json", history, rows=len(history))

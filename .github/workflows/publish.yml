@@ -1,12 +1,12 @@
-name: Weekly build
+name: Publish
 
+# Updates the public site with the MPC's current file. Runs only when started by hand:
+# Actions → Publish → Run workflow.
 on:
-  schedule:
-    - cron: "23 15 * * 0" # Sundays 15:23 UTC (23:23 in Taiwan); off the hour, when schedules run late
   workflow_dispatch:
     inputs:
       force:
-        description: Build even if the MPC file has not changed
+        description: Rebuild even if the MPC file has not changed since the last published update
         type: boolean
         default: false
 
@@ -16,7 +16,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: weekly-build
+  group: publish
   cancel-in-progress: false
 
 jobs:
@@ -38,14 +38,20 @@ jobs:
 
       - name: Check whether the MPC has published a new file
         id: check
-        run: python -m pipeline check
+        run: python -m pipeline check --history-dir history
+
+      - name: Nothing new to publish
+        if: steps.check.outputs.changed != 'true' && !inputs.force
+        run: |
+          echo "The MPC file has not changed since the last published update, so nothing was published." >> "$GITHUB_STEP_SUMMARY"
+          echo "Run the workflow again with **force** ticked to rebuild anyway." >> "$GITHUB_STEP_SUMMARY"
 
       # Downloads, parses and validates. A failed check exits non-zero, so nothing below runs
-      # and the previous week's site stays online.
+      # and the site already online stays as it is.
       - name: Build the site
         id: build
         if: steps.check.outputs.changed == 'true' || inputs.force
-        run: python -m pipeline build --record-history --snapshot-dir build/snapshot
+        run: python -m pipeline build --history-dir history --record-history --snapshot-dir build/snapshot
 
       - name: Configure Pages
         if: steps.build.outcome == 'success'
@@ -62,15 +68,15 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/deploy-pages@v5
 
-      # Also keeps the repository active, so GitHub does not disable this schedule after 60 days.
-      - name: Commit this week's counts
+      # The next run compares its counts with these.
+      - name: Commit the published counts
         if: steps.build.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add history/
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Record weekly build ${{ steps.build.outputs.date }}"
+          git commit -m "Record published data of ${{ steps.build.outputs.date }}"
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
 
@@ -87,5 +93,5 @@ jobs:
           else
             gh release create "$tag" build/snapshot/*.parquet \
               --title "MPCORB snapshot $DATE" \
-              --notes "All records of the MPCORB.DAT file used by the $DATE weekly build, as Parquet. Data: Minor Planet Center (https://www.minorplanetcenter.net/iau/MPCORB.html)."
+              --notes "All records of the MPC's MPCORB.DAT file of $DATE, as Parquet. Data: Minor Planet Center (https://www.minorplanetcenter.net/iau/MPCORB.html)."
           fi

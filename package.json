@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Static MPCORB explorer, rebuilt weekly from the Minor Planet Center catalogue",
+  "description": "Static MPCORB explorer built from the Minor Planet Center catalogue, updated by hand",
   "scripts": {
     "test": "node --test tests/js/*.test.mjs",
-    "start": "python3 -m http.server -d site 8000"
+    "start": "python3 -m pipeline serve"
   },
   "engines": {
     "node": ">=20"

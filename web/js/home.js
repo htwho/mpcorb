@@ -2,8 +2,10 @@
 import { fetchJSON } from "./data.js";
 import { axis, colors, compact, draw, layout, niceTicks, redrawOnThemeChange } from "./charts.js";
 import { fillTable, formatHttpDate, formatInt, initLayout } from "./layout.js";
+import { initUpdatePanel } from "./update.js";
 
 initLayout();
+const local = initUpdatePanel();
 
 const STATS = [
   ["total", "All objects"],
@@ -33,7 +35,7 @@ function renderVersion() {
   const source = summary.source;
   const parts = [
     `MPC file of ${formatHttpDate(source.last_modified)}`,
-    `built ${summary.date}`,
+    `built ${(summary.built_at ?? "").slice(0, 10) || summary.date}`,
   ];
   if (summary.epoch?.date) parts.push(`elements osculating at ${summary.epoch.date} TT (JD ${summary.epoch.jd})`);
   document.getElementById("version").textContent = parts.join(" · ");
@@ -55,7 +57,7 @@ function renderStats() {
       const change = summary.counts[key] - previous[key];
       const delta = document.createElement("p");
       delta.className = "stat-delta";
-      delta.textContent = `${change >= 0 ? "+" : "−"}${formatInt(Math.abs(change))} since ${summary.previous.date}`;
+      delta.textContent = `${change >= 0 ? "+" : "−"}${formatInt(Math.abs(change))} since the file of ${summary.previous.date}`;
       tile.append(delta);
     }
     return tile;
@@ -63,7 +65,7 @@ function renderStats() {
   document.getElementById("stats").replaceChildren(...tiles);
   document.getElementById("delta-note").textContent =
     "Unnumbered objects have multi-opposition orbits; one-opposition orbits are counted separately." +
-    (previous ? "" : " Week-on-week changes appear after the second weekly build.");
+    (previous ? "" : " Changes since the previous update appear once the data has been updated a second time.");
 }
 
 function orbitTypeRows() {
@@ -128,8 +130,8 @@ function renderTrend() {
   const note = document.getElementById("trend-note");
   if (history.length < 2) {
     note.textContent = history.length
-      ? `One weekly build so far (${history[0].date}). The trend appears after the next one.`
-      : "No weekly builds have been recorded yet.";
+      ? `One update so far (the MPC file of ${history[0].date}). The trend appears after the next one.`
+      : "No updates have been recorded yet.";
     return;
   }
   document.getElementById("trend-charts").hidden = false;
@@ -154,7 +156,7 @@ function renderTrend() {
         xanchor: "left", xshift: 8, font: { color: c.text, size: 12 } }],
     }));
   }
-  fillTable(document.getElementById("trend-table"), [["Build", false], ["All objects", true], ["Numbered", true], ["Named", true]],
+  fillTable(document.getElementById("trend-table"), [["MPC file", false], ["All objects", true], ["Numbered", true], ["Named", true]],
     history.map((h) => [h.date, formatInt(h.counts.total), formatInt(h.counts.numbered), formatInt(h.counts.named)]));
 }
 
@@ -183,7 +185,9 @@ async function main() {
     document.getElementById("stats").innerHTML = "";
     const callout = document.createElement("p");
     callout.className = "callout";
-    callout.textContent = `The catalogue summary could not be loaded (${error.message}).`;
+    callout.textContent = (await local) && /HTTP 404/.test(error.message)
+      ? "This copy has no data yet. Use Download latest data above to build it."
+      : `The catalogue summary could not be loaded (${error.message}).`;
     document.getElementById("stats").append(callout);
     document.getElementById("version").textContent = "";
     return;

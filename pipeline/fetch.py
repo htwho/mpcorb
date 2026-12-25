@@ -5,8 +5,10 @@ import gzip
 import json
 import os
 import shutil
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
@@ -45,14 +47,33 @@ def write_json_atomic(data: dict | list, path: Path) -> None:
     part.replace(path)
 
 
-def remote_version(url: str, client: httpx.Client | None = None) -> dict[str, str | None]:
-    """ETag and Last-Modified of the remote file, from a HEAD request."""
+def same_version(a: dict | None, b: dict | None) -> bool:
+    """Do two {etag, last_modified} records describe the same file? ETags win when both have one."""
+    if not a or not b:
+        return False
+    if a.get("etag") and b.get("etag"):
+        return a["etag"] == b["etag"]
+    return bool(a.get("last_modified")) and a.get("last_modified") == b.get("last_modified")
+
+
+def data_date(last_modified: str | None) -> str | None:
+    """YYYY-MM-DD (UTC) of an HTTP date such as "Thu, 24 Dec 2026 12:48:20 GMT"."""
+    try:
+        return parsedate_to_datetime(last_modified).astimezone(timezone.utc).strftime("%Y-%m-%d")
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def remote_version(url: str, client: httpx.Client | None = None) -> dict[str, str | int | None]:
+    """ETag, Last-Modified and size of the remote file, from a HEAD request."""
     owned = client is None
     client = client or _client(30)
     try:
         response = client.head(url)
         response.raise_for_status()
-        return {"etag": response.headers.get("etag"), "last_modified": response.headers.get("last-modified")}
+        length = response.headers.get("content-length", "")
+        return {"etag": response.headers.get("etag"), "last_modified": response.headers.get("last-modified"),
+                "bytes": int(length) if length.isdigit() else None}
     finally:
         if owned:
             client.close()
@@ -75,8 +96,12 @@ def decompress_gzip(source: Path, destination: Path) -> int:
 
 
 def fetch(url: str, gz_path: Path, raw_path: Path, state_path: Path, force: bool = False,
-          client: httpx.Client | None = None) -> FetchResult:
-    """Download url to gz_path unless the server reports it unchanged, then decompress to raw_path."""
+          client: httpx.Client | None = None,
+          progress: Callable[[int, int | None], None] | None = None) -> FetchResult:
+    """Download url to gz_path unless the server reports it unchanged, then decompress to raw_path.
+
+    progress, if given, is called with (bytes received, Content-Length or None) as the download runs.
+    """
     state = read_state(state_path)
     headers: dict[str, str] = {}
     if not force and gz_path.exists() and state.get("url") == url:
@@ -98,9 +123,15 @@ def fetch(url: str, gz_path: Path, raw_path: Path, state_path: Path, force: bool
                     decompress_gzip(gz_path, raw_path)
                 return result
             response.raise_for_status()
+            length = response.headers.get("content-length", "")
+            total = int(length) if length.isdigit() else None
+            received = 0
             with part.open("wb") as handle:
                 for chunk in response.iter_bytes(CHUNK_SIZE):
                     handle.write(chunk)
+                    received += len(chunk)
+                    if progress:  # bytes on the wire, comparable with Content-Length
+                        progress(response.num_bytes_downloaded or received, total)
                 handle.flush()
                 os.fsync(handle.fileno())
             etag, last_modified = response.headers.get("etag"), response.headers.get("last-modified")

@@ -130,6 +130,7 @@ function renderFlags(record, flags) {
   const id = plainDesignation(record);
   const astdys = String(id).replace(/\s+/g, "");
   const links = [
+    ["This object in the a–e–i plots", `structure.html?mark=${encodeURIComponent(record.number || record.key || id)}`],
     ["Minor Planet Center", `https://minorplanetcenter.net/db_search/show_object?object_id=${encodeURIComponent(id)}`],
     ["JPL Small-Body Database", `https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=${encodeURIComponent(id)}`],
     ["AstDyS-2", `https://newton.spacedys.com/astdys/index.php?pc=1.1.0&n=${encodeURIComponent(astdys)}`],
@@ -222,7 +223,7 @@ async function main() {
     return;
   }
   if (!record) {
-    setStatus(`“${id}” is not in this week's MPCORB catalogue. MPCORB does not list the provisional designations of named objects, so search for those by name or number.`, true);
+    setStatus(`“${id}” is not in this copy of the MPCORB catalogue. MPCORB does not list the provisional designations of named objects, so search for those by name or number.`, true);
     return;
   }
   record.section = num(record.section);

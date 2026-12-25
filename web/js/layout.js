@@ -86,7 +86,7 @@ export function formatHttpDate(text) {
   return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : "unknown date";
 }
 
-/** Fill a <table> from a header row and body rows; cells ending in "num" are right-aligned. */
+/** Fill a <table> from a header row and body rows; numeric columns are right-aligned. A cell may be a Node. */
 export function fillTable(table, headers, rows) {
   const head = document.createElement("thead");
   const headRow = document.createElement("tr");
@@ -103,7 +103,7 @@ export function fillTable(table, headers, rows) {
     const tr = document.createElement("tr");
     cells.forEach((cell, i) => {
       const td = document.createElement("td");
-      td.textContent = cell;
+      if (cell instanceof Node) td.append(cell); else td.textContent = cell;
       if (headers[i][1]) td.className = "num";
       tr.append(td);
     });
