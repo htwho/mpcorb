@@ -91,10 +91,6 @@ site/       build output (not committed): object files, search indexes and
             data/elements/, the compact table of every orbit that the a–e–i plots load
 ```
 
-The design notes, in Traditional Chinese, are in
-[docs/static-site-design.zh-TW.md](docs/static-site-design.zh-TW.md). The first commit holds the
-earlier Reflex app that this site replaced.
-
 ## Sources and limitations
 
 - Orbit data: Minor Planet Center, MPCORB.DAT. Field meanings follow the MPC's
